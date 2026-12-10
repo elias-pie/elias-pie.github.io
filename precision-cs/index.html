@@ -207,10 +207,7 @@
           <input type="text" id="dia" placeholder="3/64" autocomplete="off" spellcheck="false" inputmode="text" />
         </div>
         <div class="field">
-          <label for="cs">Cutting speed (SFM)</label>
-          <div class="warning" id="warning" role="status">
-            <p>Please double check these values! They may be different for your exact material.</p>
-          </div>  
+          <label for="cs">Cutting speed (SFM)</label> 
           <input type="text" id="cs" placeholder="90" autocomplete="off" spellcheck="false" inputmode="text" />
         </div>
       </div>
@@ -233,6 +230,9 @@
 
     <aside class="panel sheet" aria-label="Cutting speed reference">
       <h2>Cutting speeds</h2>
+      <div class="warning" id="warning">
+        <strong>Please double check these values!</strong> They may be different for your exact material.
+      </div> 
       <table>
         <thead><tr><th>Material</th><th>CS (SFM)</th></tr></thead>
         <tbody id="sheet-body"></tbody>
