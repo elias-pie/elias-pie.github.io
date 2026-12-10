@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <title>Precision-CS — Drill feeds &amp; speeds</title>
+  <style>
+    /* Precision-CS — dark engineering paper, light mode optional.
+       Unslop direction: shop-floor cut sheet, oxide accent, mono equation as hero figure. */
+
+    :root {
+      --radius-card: 14px;
+      --radius-control: 8px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Dark engineering paper */
+    [data-theme="dark"] {
+      --accent: #e8862e;
+      --bg: #191a1c;
+      --panel: #1f2124;
+      --raised: #26282b;
+      --hairline: rgba(237, 235, 229, 0.08);
+      --text: #edebe5;
+      --secondary: #b3b1aa;
+      --muted: #8a8880;
+      --warning: #e82e2e
+    }
+
+    [data-theme="light"] {
+      --accent: #b45309;
+      --bg: #f7f4ee;
+      --panel: #fdfbf7;
+      --raised: #efe9df;
+      --hairline: rgba(31, 27, 22, 0.1);
+      --text: #1f1b16;
+      --secondary: #5e554a;
+      --muted: #7b7266;
+      --warning: #dc2626;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "IBM Plex Sans", system-ui, sans-serif;
+      transition: background-color 180ms var(--ease), color 180ms var(--ease);
+    }
+
+    /* Topbar */
+    .topbar {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 24px 24px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .brand h1 span { color: var(--accent); }
+    .tagline { margin: 4px 0 0; font-size: 13px; color: var(--secondary); }
+
+    .theme-toggle {
+      padding: 6px 12px;
+      font: inherit;
+      font-size: 13px;
+      color: var(--secondary);
+      background: var(--raised);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      transition: background-color 120ms var(--ease), color 120ms var(--ease);
+    }
+    .theme-toggle:hover { color: var(--text); }
+
+    /* Layout */
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(340px, 520px) minmax(280px, 360px);
+      gap: 24px;
+      align-items: start;
+      max-width: 960px;
+      margin: 24px auto 64px;
+      padding: 0 24px;
+    }
+
+    @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+
+    .panel {
+      padding: 24px;
+      background: var(--panel);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-card);
+    }
+
+    /* Calculator */
+    .fields { display: grid; gap: 16px; }
+
+    .field label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--secondary);
+    }
+
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 15px;
+      color: var(--text);
+      background: var(--raised);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-control);
+    }
+    input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    .equation {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-top: 24px;
+      padding: 16px;
+      font-family: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 15px;
+      color: var(--secondary);
+      background: var(--raised);
+      border-radius: var(--radius-control);
+    }
+    .eq-label { color: var(--text); font-weight: 500; }
+
+    .result { display: flex; align-items: baseline; gap: 8px; margin-top: 24px; }
+    .result .rpm {
+      font-family: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 30px;
+      font-weight: 500;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    .result .unit { font-size: 13px; color: var(--muted); }
+    .result .rpm.is-empty { color: var(--muted); }
+
+    /* Max RPM warning */
+    .warning {
+      display: none;
+      margin-top: 16px;
+      padding: 12px 16px;
+      font-size: 13px;
+      line-height: 20px;
+      color: var(--secondary);
+      background: var(--raised);
+      border-left: 2px solid var(--warning);
+      border-radius: var(--radius-control);
+    }
+    .warning.visible { display: block; }
+    .warning strong { color: var(--text); font-weight: 500; }
+
+    /* Reference sheet */
+    .sheet h2 { margin: 0 0 8px; font-size: 15px; font-weight: 500; }
+    .sheet table { width: 100%; border-collapse: collapse; }
+    .sheet th, .sheet td { padding: 8px 0; text-align: left; }
+    .sheet th {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--muted);
+      border-bottom: 1px solid var(--hairline);
+    }
+    .sheet td {
+      font-family: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .sheet th:last-child, .sheet td:last-child { text-align: right; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Precision<span>-CS</span></h1>
+      <p class="tagline">Drill feeds &amp; speeds</p>
+    </div>
+    <button id="theme" class="theme-toggle" type="button" aria-label="Switch to light mode">Light</button>
+  </header>
+
+  <main class="layout">
+    <section class="panel calc" aria-label="Drill calculator">
+      <div class="fields">
+        <div class="field">
+          <label for="dia">Drill diameter (in)</label>
+          <input type="text" id="dia" placeholder="3/64" autocomplete="off" spellcheck="false" inputmode="text" />
+        </div>
+        <div class="field">
+          <label for="cs">Cutting speed (SFM)</label>
+          <input type="text" id="cs" placeholder="90" autocomplete="off" spellcheck="false" inputmode="text" />
+        </div>
+      </div>
+
+      <div class="equation" aria-live="polite">
+        <span class="eq-label">RPM</span>
+        <span class="eq-body">= (<span id="eq-cs">—</span> × 3.82) ÷ <span id="eq-dia">—</span></span>
+      </div>
+
+      <output class="result" aria-live="polite">
+        <span class="rpm" id="rpm">—</span>
+        <span class="unit">RPM</span>
+      </output>
+      <div class="warning" id="warning" role="status">
+        <strong>Max RPM reached.</strong> The required speed of <span id="warn-rpm">—</span> exceeds the configured
+        max RPM limit. Drilling at the cap with a smaller bit risks tool breakage and poor finish — step down to a
+        larger drill or select a material-appropriate cutting speed instead of forcing the hole at max RPM.
+      </div>
+    </section>
+
+    <aside class="panel sheet" aria-label="Cutting speed reference">
+      <h2>Cutting speeds</h2>
+      <table>
+        <thead><tr><th>Material</th><th>CS (SFM)</th></tr></thead>
+        <tbody id="sheet-body"></tbody>
+      </table>
+    </aside>
+  </main>
+
+  <script>
+    /* Config — same shape as settings.json. Edit here when running the single file. */
+    const SETTINGS = {
+      maxRpm: 6000,
+      materials: [
+        { name: "Steel", cuttingSpeed: 90 },
+      ],
+    };
+
+    const diaInput = document.getElementById("dia");
+    const csInput = document.getElementById("cs");
+    const sheetBody = document.getElementById("sheet-body");
+    const rpmEl = document.getElementById("rpm");
+    const eqCs = document.getElementById("eq-cs");
+    const eqDia = document.getElementById("eq-dia");
+    const warningEl = document.getElementById("warning");
+    const warnRpmEl = document.getElementById("warn-rpm");
+
+    // "3/64" -> 0.046875, plain decimals pass through
+    function parseNum(text) {
+      const num = "(?:\\d+(?:\\.\\d+)?|\\.\\d+)";
+      const m = String(text).trim().match(new RegExp(`^(${num})\\s*\\/\\s*(${num})$`)) ||
+                String(text).trim().match(new RegExp(`^(${num})$`));
+      if (!m) return null;
+      const v = m.length === 3 ? parseFloat(m[1]) / parseFloat(m[2]) : parseFloat(m[1]);
+      return v > 0 ? v : null;
+    }
+
+    function renderSheet() {
+      for (const mat of SETTINGS.materials) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${mat.name}</td><td>${mat.cuttingSpeed}</td>`;
+        sheetBody.append(tr);
+      }
+    }
+
+    function calc() {
+      const dia = parseNum(diaInput.value);
+      const cs = parseNum(csInput.value);
+      eqCs.textContent = cs !== null ? cs : "—";
+      eqDia.textContent = dia !== null ? +dia.toFixed(6) : "—";
+
+      if (cs === null || dia === null) {
+        rpmEl.textContent = "—";
+        rpmEl.classList.add("is-empty");
+        warningEl.classList.remove("visible");
+        return;
+      }
+
+      const required = (cs * 3.82) / dia;
+      const capped = required > SETTINGS.maxRpm;
+      const rpm = capped ? SETTINGS.maxRpm : required;
+      rpmEl.textContent = Math.round(rpm).toLocaleString();
+      rpmEl.classList.remove("is-empty");
+      if (capped) {
+        warnRpmEl.textContent = Math.round(required).toLocaleString();
+        warningEl.classList.add("visible");
+      } else {
+        warningEl.classList.remove("visible");
+      }
+    }
+
+    diaInput.addEventListener("input", calc);
+    csInput.addEventListener("input", calc);
+
+    const themeBtn = document.getElementById("theme");
+    themeBtn.addEventListener("click", () => {
+      const dark = document.documentElement.dataset.theme === "dark";
+      document.documentElement.dataset.theme = dark ? "light" : "dark";
+      const label = dark ? "Dark" : "Light";
+      themeBtn.textContent = label;
+      themeBtn.setAttribute("aria-label", `Switch to ${label.toLowerCase()} mode`);
+    });
+
+    renderSheet();
+    calc();
+  </script>
+</body>
+</html>
