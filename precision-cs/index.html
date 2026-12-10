@@ -230,9 +230,7 @@
 
     <aside class="panel sheet" aria-label="Cutting speed reference">
       <h2>Cutting speeds</h2>
-      <div class="warning" id="warning">
-        <strong>Please double check these values!</strong> They may be different for your exact material.
-      </div> 
+      <p><strong class=warning>Please double check these values!</strong> They may be different for your exact material.</p>
       <table>
         <thead><tr><th>Material</th><th>CS (SFM)</th></tr></thead>
         <tbody id="sheet-body"></tbody>
@@ -253,9 +251,6 @@
         { name: "Plastic", cuttingSpeed: 350 },
       ],
     };
-
-
-    
 
     const diaInput = document.getElementById("dia");
     const csInput = document.getElementById("cs");
