@@ -230,7 +230,6 @@
 
     <aside class="panel sheet" aria-label="Cutting speed reference">
       <h2>Cutting speeds</h2>
-      <p class="warning" id="warning">Please double check these values! They may be different for your exact material.</p>
       <table>
         <thead><tr><th>Material</th><th>CS (SFM)</th></tr></thead>
         <tbody id="sheet-body"></tbody>
@@ -243,12 +242,7 @@
     const SETTINGS = {
       maxRpm: 6000,
       materials: [
-        { name: "Stainless Steel", cuttingSpeed: 50 },
-        { name: "Cast Iron", cuttingSpeed: 70 },
         { name: "Steel", cuttingSpeed: 90 },
-        { name: "Brass", cuttingSpeed: 200 },
-        { name: "Aluminum", cuttingSpeed: 300 },
-        { name: "Plastic", cuttingSpeed: 350 },
       ],
     };
 
