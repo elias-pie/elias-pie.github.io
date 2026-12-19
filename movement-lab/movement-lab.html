@@ -1,0 +1,270 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Movement Lab</title>
+<meta name="claude:search" content="Movement Lab is a 3D workout movement editor. Place a cable, free weight or band source, choose a bench, pick a preset like curl or fly or drag a custom hand path, and it estimates which muscles work most. Similar to a biomechanics or cable-machine planner.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f5f7;--pn:#fff;--tx:#1b1f24;--mu:#6a7380;--ac:#e8590c;--bd:#dde1e6;--cv:#e6e9ee;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171b;--pn:#1d2127;--tx:#e8ebef;--mu:#8b95a3;--bd:#2c323a;--cv:#101317}}
+:root[data-theme="dark"]{--bg:#14171b;--pn:#1d2127;--tx:#e8ebef;--mu:#8b95a3;--bd:#2c323a;--cv:#101317}
+html,body{height:100%;margin:0}body{font:13px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--tx);display:flex}
+#side{width:292px;flex:none;overflow:auto;background:var(--pn);border-right:1px solid var(--bd);padding:14px}
+h1{font-size:16px;margin:0 0 10px}h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:16px 0 6px}
+label{display:block;margin:6px 0 2px;color:var(--mu)}select,input[type=range]{width:100%}select,button{font:inherit;padding:6px;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+button{cursor:pointer}button.on{background:var(--ac);border-color:var(--ac);color:#fff}.row{display:flex;gap:6px;flex-wrap:wrap}.row button{flex:1 1 40%}
+small{color:var(--mu);display:block;margin-top:6px}
+#view{position:relative;flex:1;min-width:0;min-height:0;background:var(--cv);overflow:hidden}#view>canvas{position:absolute;left:0;top:0}
+#res{position:absolute;right:10px;top:10px;width:260px;max-height:calc(100% - 20px);overflow:auto;background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:10px 12px}
+#head{font-weight:600;margin-bottom:6px}.r{display:grid;grid-template-columns:96px 1fr 36px;gap:6px;align-items:center;margin:3px 0}.r i{display:block;height:8px;border-radius:4px;background:var(--ac)}.r b{text-align:right;font-weight:500;color:var(--mu)}
+canvas#cv{width:100%;height:60px;margin-top:6px}.i{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:6px;border-radius:50%;background:var(--bd);color:var(--mu);font:700 10px system-ui;text-transform:none;cursor:pointer;vertical-align:middle;user-select:none}.i.on,body.help .i{background:#ffb000;color:#000}.hint{font-size:11.5px;color:var(--mu);margin:2px 0 6px;line-height:1.4;text-transform:none;letter-spacing:0;font-weight:400}.tip{display:none;margin:4px 0 8px;padding:8px 10px;border-radius:8px;background:var(--bd);font-size:11.5px;line-height:1.45}.tip.show,body.help .tip{display:block}.hl{font-weight:600;margin:10px 0 2px}
+.poi{display:flex;gap:3px;align-items:center;margin:4px 0}.poi input{width:100%;min-width:0;box-sizing:border-box;padding:4px;font:inherit;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx)}.poi button{padding:4px 6px;font-size:11px;white-space:nowrap}
+#jlabel{position:absolute;left:12px;top:12px;max-width:300px;padding:8px 12px;border-radius:8px;background:var(--pn);border:2px solid #ffb000;font-size:12px;display:none;z-index:2}#bars{display:flex;flex-direction:column}.pt{display:flex;gap:6px}.pt label{flex:1;margin:0;font-size:11px}.pt input{width:100%;box-sizing:border-box;padding:5px;font:inherit;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx)}
+@media(max-width:800px){body{flex-direction:column-reverse}#side{width:auto;height:46%;border-right:0;border-top:1px solid var(--bd)}#res{width:auto;left:10px;max-height:46%}}
+</style></head><body>
+<div id="side"><h1>Movement Lab</h1>
+<h2>Force source</h2>
+<select id="src"><option value="cable">Cable / rope (pulley point)</option><option value="gravity">Free weight (gravity)</option><option value="band">Resistance band (anchor)</option></select>
+<label>Load: <span id="kgv"></span> kg</label><input id="kg" type="range" min="1" max="80" value="10">
+<label><input id="mir" type="checkbox" checked> Mirror to both arms</label>
+<h2>Equipment</h2>
+<select id="bench"><option value="none">None (standing)</option><option value="seat">Upright seat</option><option value="flat">Flat bench</option><option value="incline">Incline bench</option></select>
+<div id="incw" style="display:none"><label>Incline: <span id="incv"></span>°</label><input id="inc" type="range" min="15" max="80" value="45"></div>
+<h2>Movement</h2>
+<select id="preset"></select>
+<label>Elbow direction</label><select id="elbow"><option value="down">Down, by your side</option><option value="out">Out, flared wide</option><option value="back">Back, behind you</option></select>
+<h2>Start point (cm from shoulder)</h2><div class="pt" id="ptA"><label>Out<input type="number"></label><label>Up<input type="number"></label><label>Fwd<input type="number"></label></div>
+<h2>End point (cm from shoulder)</h2><div class="pt" id="ptB"><label>Out<input type="number"></label><label>Up<input type="number"></label><label>Fwd<input type="number"></label></div>
+<h2>Points of interest (POI)</h2><div id="poiList"></div><button id="poiAdd" style="width:100%;margin-top:6px">+ Add POI</button>
+<div class="row" style="margin-top:6px"><button id="swap">Swap</button><button id="rst">Reset</button><button id="capA">Hand → start</button><button id="capB">Hand → end</button></div>
+<small>Out = away from the shoulder, Up = along the torso, Fwd = out of the chest. Arm reach is about 57 cm. You can also drag the green and red handles.</small>
+<div class="row" style="margin-top:8px"><button id="play" class="on">Pause</button></div>
+<input id="scrub" type="range" min="0" max="100" value="0" style="margin-top:8px">
+<h2 style="margin-top:16px">Save and share</h2>
+<input id="mname" placeholder="Movement name" style="width:100%;box-sizing:border-box;padding:6px;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)">
+<div class="row"><button id="exp">Export</button><button id="imp">Import</button><button id="rstAll">Reset</button></div>
+<textarea id="io" rows="4" placeholder="Export puts the movement here as text. To load one, paste it here and press Import." style="width:100%;box-sizing:border-box;margin-top:6px;font:11px monospace;padding:6px;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)"></textarea>
+<input type="file" id="iof" accept=".json,application/json,text/plain" style="margin-top:6px;font-size:11px;max-width:100%">
+<small id="iomsg">Your work is saved in this browser automatically.</small>
+<details id="adv"><summary style="cursor:pointer;margin-top:16px;font-weight:600">Advanced: joint rotation</summary>
+<small>Angles are guessed automatically from the start and end points. Move a slider to override that point.</small>
+<select id="advSel" style="width:100%;margin-top:8px"></select><div id="jts"></div></details>
+<h2>Move things in 3D</h2>
+<div class="row" id="sel"><button data-o="src">Source</button><button data-o="body">Bench / body</button><button data-o="s">Path start</button><button data-o="e">Path end</button></div>
+<div class="row" style="margin-top:6px"><button id="mv" class="on">Move</button><button id="rt">Rotate (body)</button></div>
+<small>Click objects in the scene or use the buttons. Dragging the green or red path handles switches to a custom movement. The orange arrow is the load direction on the hand.</small>
+<small>Estimates use a static torque model (no momentum) and approximate muscle weightings, so treat them as guidance.</small></div>
+<div id="view"><div id="jlabel"></div><div id="res"><div id="head"></div><div id="bars"></div><canvas id="cv" width="480" height="120"></canvas><small>Resistance curve: blue shoulder, orange elbow</small></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
+<script>
+const $=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z),view=$('view');
+const NAMES={fd:'Front delts',sd:'Side delts',rd:'Rear delts',ch:'Chest',la:'Lats',ub:'Upper back',bi:'Biceps',ba:'Brachialis',tr:'Triceps',fa:'Forearms / grip',co:'Core'};
+// presets: start/end hand in arm coords [outward from shoulder, up torso, forward from chest]; src = [toward right, up, forward]
+const PR={
+curl:{w:1,n:'Biceps curl',s:[.12,-.55,.05],e:[.12,-.12,.33],el:'down',src:[.3,-1.3,.7]},
+fly:{n:'Chest fly',s:[.55,-.05,.05],e:[-.15,-.03,.55],el:'out',src:[1.1,.4,0]},
+press:{n:'Chest press',s:[.2,-.05,.1],e:[0,0,.57],el:'out',src:[.3,0,-1.2]},
+ohp:{w:1,n:'Overhead press',s:[.25,.12,.05],e:[0,.57,0],el:'out',src:[.3,-1.4,0]},
+lat:{w:1,n:'Lateral raise',s:[.12,-.5,0],e:[.55,0,.1],el:'down',src:[-.4,-1.3,0]},
+row:{n:'Seated row',s:[.1,-.05,.55],e:[.2,-.25,0],el:'back',src:[.3,-.9,1.4]},
+pull:{n:'Lat pulldown',s:[.3,.55,.15],e:[.2,0,.2],el:'down',src:[.3,1.3,.3]},
+push:{w:1,n:'Triceps pushdown',s:[.1,-.1,.35],e:[.1,-.52,.1],el:'down',src:[.25,.95,.4]}};
+const PEL={down:[.1,-1,-.3],out:[1,-.3,-.4],back:[.4,-.5,-1]};
+Object.entries(PR).forEach(([k,p])=>$('preset').add(new Option(p.n,k)));$('preset').add(new Option('Custom (drag handles)','custom'));
+const S={src:'cable',kg:10,mirror:true,bench:'none',inc:45,elbow:'down',t:0,play:true};
+let lastP='curl',mA=[0,0,0],mB=[0,0,0],mids=[],mM=[],hipY=.95,lean=0,mode='translate';
+// scene
+const rd=new THREE.WebGLRenderer({antialias:true,alpha:true});rd.setPixelRatio(Math.min(devicePixelRatio,1.5));view.prepend(rd.domElement);
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,.1,60);cam.position.set(2.8,1.8,3.2);
+sc.add(new THREE.HemisphereLight(0xffffff,0x667788,.95));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(3,5,2);sc.add(dl);
+const gr=new THREE.GridHelper(10,20,0x7d8590,0x9aa1ab);gr.material.transparent=true;gr.material.opacity=.45;sc.add(gr);
+const orbit=new THREE.OrbitControls(cam,rd.domElement);orbit.target.set(0,1,0);orbit.update();
+const tc=new THREE.TransformControls(cam,rd.domElement);tc.setSize(.8);sc.add(tc);
+tc.addEventListener('dragging-changed',e=>orbit.enabled=!e.value);
+const mk=c=>new THREE.MeshStandardMaterial({color:c,roughness:.7}),skin=mk(0xdde0e5),MT={};
+['ch','la','ub','co','dl','ua','fa'].forEach(k=>MT[k]=mk(0x8f98a3));
+const body=new THREE.Group(),rig=new THREE.Group();body.userData.sel=1;body.add(rig);sc.add(body);
+const srcM=new THREE.Group();srcM.userData.sel=1;srcM.add(new THREE.Mesh(new THREE.SphereGeometry(.07,16,12),mk(0xe8590c)),new THREE.Mesh(new THREE.BoxGeometry(.2,.2,.06),mk(0x444b54)));sc.add(srcM);
+const ghost=new THREE.Mesh(new THREE.SphereGeometry(.05,12,8),new THREE.MeshBasicMaterial({color:0xe8590c,transparent:true,opacity:.35}));sc.add(ghost);
+const mkr=c=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.045,14,10),new THREE.MeshBasicMaterial({color:c,depthTest:false}));m.renderOrder=5;m.userData.sel=1;sc.add(m);return m},mS=mkr(0x2fb344),mE=mkr(0xe03131);
+const mkLine=c=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:c}));l.frustumCulled=false;return l},setLine=(l,a,b)=>{const p=l.geometry.attributes.position;p.setXYZ(0,a.x,a.y,a.z);p.setXYZ(1,b.x,b.y,b.z);p.needsUpdate=true};
+const pathLine=mkLine(0xffa94d);sc.add(pathLine);
+function setPoly(l,pts){if(l.userData.n!==pts.length){l.geometry.dispose();const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pts.length*3),3));l.geometry=g;l.userData.n=pts.length}const p=l.geometry.attributes.position;pts.forEach((v,i)=>p.setXYZ(i,v.x,v.y,v.z));p.needsUpdate=true}
+function numSprite(n){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#fff';g.font='bold 40px system-ui';g.textAlign='center';g.textBaseline='middle';g.shadowColor='#000';g.shadowBlur=6;g.fillText(n,32,34);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));sp.scale.set(.1,.1,1);sp.position.y=.075;sp.renderOrder=6;return sp}
+function mkArm(){const g={};g.ua=new THREE.Mesh(new THREE.CylinderGeometry(.045,.04,1,12),MT.ua);g.fa=new THREE.Mesh(new THREE.CylinderGeometry(.038,.03,1,12),MT.fa);g.h=new THREE.Mesh(new THREE.SphereGeometry(.045,12,8),skin);
+g.ln=mkLine(0xe8590c);g.ar=new THREE.ArrowHelper(V(0,-1,0),V(),.3,0xe8590c,.06,.04);
+g.db=new THREE.Group();const dm=new THREE.MeshStandardMaterial({color:0x2a2e34,roughness:.6});g.db.add(new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.2,8),dm));
+g.dc=[-.085,.085].map(y=>{const d=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.03,18),dm);d.position.y=y;g.db.add(d);return d});sc.add(g.db);
+[g.ua,g.fa,g.h,g.ln,g.ar].forEach(o=>sc.add(o));return g}
+const arms=[mkArm(),mkArm()];
+// body / bench
+const uV=()=>V(0,Math.cos(lean),-Math.sin(lean)),nV=()=>V(0,Math.sin(lean),Math.cos(lean));
+function rebuild(){rig.clear();const b=S.bench;hipY=b=='none'?.95:.5;lean=b=='none'?0:b=='seat'?.09:b=='flat'?Math.PI/2:(90-S.inc)*Math.PI/180;
+const bx=(w,h,d,m,x,y,z,p)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);(p||rig).add(o)};
+const tg=new THREE.Group();tg.position.set(0,hipY,0);tg.rotation.x=-lean;rig.add(tg);
+bx(.36,.56,.2,skin,0,.28,0,tg);bx(.34,.2,.04,MT.ch,0,.4,.11,tg);bx(.28,.2,.04,MT.co,0,.12,.11,tg);bx(.38,.26,.04,MT.la,0,.3,-.11,tg);bx(.22,.12,.04,MT.ub,0,.5,-.11,tg);
+const hd=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),skin);hd.position.set(0,.72,0);tg.add(hd);
+[-1,1].forEach(s=>{const d=new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),MT.dl);d.position.set(s*.2,.5,0);tg.add(d)});
+const bm=mk(0x3a4047);
+if(b=='none'){[-1,1].forEach(s=>bx(.12,.95,.12,skin,s*.1,.475,0))}
+else{[-1,1].forEach(s=>{bx(.12,.12,.45,skin,s*.1,hipY-.06,.225);bx(.1,.45,.1,skin,s*.1,.25,.45)});
+bx(.34,.1,.5,bm,0,.4,.1);bx(.12,.35,.4,bm,0,.175,0);const bg=new THREE.Group();bg.position.set(0,hipY,0);bg.rotation.x=-lean;rig.add(bg);bx(.34,.85,.08,bm,0,.4,-.16,bg)}}
+// frames
+const a2w=(a,s)=>body.localToWorld(V(-s*(.2+a[0]),hipY,0).addScaledVector(uV(),.5+a[1]).addScaledVector(nV(),a[2]));
+function w2a(w,s){const p=body.worldToLocal(w.clone());p.y-=hipY;return[-s*p.x-.2,p.dot(uV())-.5,p.dot(nV())]}
+const lerpA=t=>[0,1,2].map(i=>mA[i]+(mB[i]-mA[i])*t),L1=.3,L2=.27;
+function ik(s,a){const u=uV(),n=nV(),Sh=a2w([0,0,0],s),T=a2w(a,s),p=PEL[S.elbow];
+const pw=V(-s*p[0],0,0).addScaledVector(u,p[1]).addScaledVector(n,p[2]).applyQuaternion(body.quaternion);
+const d=T.sub(Sh),L=Math.min(Math.max(d.length(),.08),L1+L2-.002),dir=d.normalize(),aa=(L1*L1-L2*L2+L*L)/(2*L),h=Math.sqrt(Math.max(0,L1*L1-aa*aa));
+const pv=pw.sub(dir.clone().multiplyScalar(pw.dot(dir)));if(pv.lengthSq()<1e-6)pv.set(0,-1,0);pv.normalize();
+return{S:Sh,E:Sh.clone().addScaledVector(dir,aa).addScaledVector(pv,h),H:Sh.clone().addScaledVector(dir,L)}}
+const ptPole={A:null,B:null,M:[]};
+function slerpV(a,b,f){const o=Math.acos(Math.min(1,Math.max(-1,a.dot(b))));if(o<1e-4)return a.clone().lerp(b,f).normalize();const sn=Math.sin(o);return a.clone().multiplyScalar(Math.sin((1-f)*o)/sn).addScaledVector(b,Math.sin(f*o)/sn)}
+const allPts=()=>[mA,...mids,mB],allPoles=()=>[ptPole.A,...ptPole.M,ptPole.B];
+function armAt(s,t){const sv=S.elbow,P=allPts(),Q=allPoles(),n=P.length,x=Math.min(Math.max(t,0),1)*(n-1),i=Math.min(n-2,Math.floor(x)),f=x-i,
+run=(a,pl)=>{PEL._o=pl||toArm(PEL[sv],1);S.elbow='_o';const r=ik(s,a);S.elbow=sv;return r},A=run(P[i],Q[i]),B=run(P[i+1],Q[i+1]),Sh=a2w([0,0,0],s),
+d1=slerpV(A.E.clone().sub(A.S).normalize(),B.E.clone().sub(B.S).normalize(),f),d2=slerpV(A.H.clone().sub(A.E).normalize(),B.H.clone().sub(B.E).normalize(),f),E=Sh.clone().addScaledVector(d1,L1);return{S:Sh,E,H:E.clone().addScaledVector(d2,L2)}}
+const srcFor=s=>{if(s>0)return srcM.position.clone();const p=body.worldToLocal(srcM.position.clone());p.x*=-1;return body.localToWorld(p)};
+function force(H,src,W){if(S.src=='gravity')return V(0,-W,0);const d=src.clone().sub(H),L=d.length();return d.normalize().multiplyScalar(S.src=='band'?W*Math.min(2,L/.8):W)}
+function bone(m,a,b){const d=b.clone().sub(a);m.position.copy(a).addScaledVector(d,.5);m.scale.y=Math.max(d.length(),.01);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize())}
+function placeSrc(c,wf){body.updateMatrixWorld(true);const w=body.localToWorld(V(-c[0],hipY,0).addScaledVector(uV(),.5+(wf?0:c[1])).addScaledVector(nV(),wf?0:c[2]).add(wf?V(0,c[1],c[2]):V(0,0,0)));w.y=Math.max(.05,w.y);srcM.position.copy(w)}
+// analysis
+const heat=(m,v)=>m.color.setHSL(.1-.1*v,.05+.85*v,.84-.32*v);
+function analyze(){const N=40,W=S.kg*9.81,K=Object.keys(NAMES),acc={},pk={},cv=[],q=body.quaternion,ax=V(1,0,0).applyQuaternion(q),au=uV().applyQuaternion(q),an=nV().applyQuaternion(q),hip=body.localToWorld(V(0,hipY,0)),src=srcM.position,P=v=>Math.max(0,v),
+CAP={sf:130,se:140,sab:70,sad:120,sha:110,shb:55,ef:70,ee:55,grip:450,trunk:250,tlat:120,ttw:70},comp=S.bench=='none'?.35:S.bench=='seat'?.3:.1,kk=S.mirror?2:1;K.forEach(k=>acc[k]=pk[k]=0);
+// effort = joint torque / how much torque that muscle group can make (rough adult values), averaged over the movement
+for(let i=0;i<=N;i++){const r=armAt(1,i/N),F=force(r.H,src,W),ef={};K.forEach(k=>ef[k]=0);const tS=r.H.clone().sub(r.S).cross(F).negate(),tx=tS.dot(ax),tu=tS.dot(au),tn=tS.dot(an);let e;
+e=P(-tx)/CAP.sf;ef.fd+=e;ef.ch+=.6*e;ef.bi+=.25*e;e=P(tx)/CAP.se;ef.la+=e;ef.rd+=.5*e;ef.tr+=.3*e;ef.ub+=.25*e;
+e=P(tu)/CAP.sha;ef.ch+=e;ef.fd+=.5*e;e=P(-tu)/CAP.shb;ef.rd+=e;ef.ub+=.8*e;ef.sd+=.3*e;
+e=P(tn)/CAP.sad;ef.la+=e;ef.ch+=.7*e;ef.tr+=.3*e;e=P(-tn)/CAP.sab;ef.sd+=e;ef.ub+=.5*e;ef.fd+=.15*e;
+const d1=r.E.clone().sub(r.S),d2=r.H.clone().sub(r.E),el=-d2.clone().cross(F).dot(d1.clone().cross(d2).normalize());
+if(el>0){e=el/CAP.ef;ef.bi+=1.2*e;ef.ba+=e;ef.fa+=.5*e}else ef.tr+=-el/CAP.ee;
+ef.fa+=.4*F.length()/CAP.grip;const al=Math.max(0,r.H.clone().sub(r.S).normalize().dot(an));ef.ub+=P(F.dot(an))*al*al/350;
+const tH=r.H.clone().sub(hip).cross(F);ef.co+=comp*(Math.abs(tH.dot(ax))*kk/CAP.trunk+(S.mirror?0:Math.abs(tH.dot(an))/CAP.tlat+Math.abs(tH.dot(au))/CAP.ttw));
+K.forEach(k=>{acc[k]+=ef[k]/(N+1);pk[k]=Math.max(pk[k],ef[k])});cv.push([tS.length(),Math.abs(el)])}
+const mx=Math.max(...Object.values(acc))||1,en=Object.entries(acc).map(([k,v])=>[k,v/mx]).sort((a,b)=>b[1]-a[1]),pc=Object.fromEntries(en);
+heat(MT.ch,pc.ch);heat(MT.la,pc.la);heat(MT.ub,pc.ub);heat(MT.co,pc.co);heat(MT.dl,Math.max(pc.fd,pc.sd,pc.rd));heat(MT.ua,Math.max(pc.bi,pc.ba,pc.tr));heat(MT.fa,pc.fa);
+const sec=en.slice(1).filter(x=>x[1]>=.45).slice(0,3).map(x=>NAMES[x[0]]),top=en[0][0];
+$('head').innerHTML='Primary: '+NAMES[top]+(sec.length?'<br><span style="font-weight:400;color:var(--mu)">Also working: '+sec.join(', ')+'</span>':'')+'<br><span style="font-weight:400;color:var(--mu)">Hardest moment: about '+Math.round(pk[top]*100)+'% of that muscle group\u2019s max strength</span>';
+const bars=$('bars');if(!bars.children.length)Object.keys(NAMES).forEach(k=>{const d=document.createElement('div');d.className='r';d.dataset.k=k;d.innerHTML=`<span>${NAMES[k]}</span><span><i></i></span><b></b>`;bars.appendChild(d)});
+en.forEach(([k,v],i)=>{const d=bars.querySelector(`[data-k="${k}"]`);d.style.order=i;d.querySelector('i').style.width=Math.round(v*100)+'%';d.querySelector('b').textContent=Math.round(v*100)});
+const c=$('cv'),g=c.getContext('2d'),m=Math.max(...cv.flat())||1;g.clearRect(0,0,c.width,c.height);
+[['#4c8dff',0],['#e8590c',1]].forEach(([col,j])=>{g.strokeStyle=col;g.lineWidth=3;g.beginPath();cv.forEach((p,i)=>{const x=i/N*(c.width-8)+4,y=c.height-4-p[j]/m*(c.height-8);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()});
+setPoly(pathLine,Array.from({length:61},(_,i)=>armAt(1,i/60).H))}
+// interaction
+const sel={src:srcM,body:body,s:mS,e:mE};
+function pick(o){tc.attach(o);tc.setMode(o===body?mode:'translate');const bd=o===body,rt=tc.getMode()=='rotate';tc.showX=!bd||!rt;tc.showZ=!bd||!rt;tc.showY=bd?rt:true;
+document.querySelectorAll('#sel button').forEach(b=>b.classList.toggle('on',sel[b.dataset.o]===o))}
+document.querySelectorAll('#sel button').forEach(b=>b.onclick=()=>pick(sel[b.dataset.o]));
+const setMode=m=>{mode=m;$('mv').classList.toggle('on',m=='translate');$('rt').classList.toggle('on',m=='rotate');if(tc.object)pick(m=='rotate'?body:tc.object)};
+$('mv').onclick=()=>setMode('translate');$('rt').onclick=()=>setMode('rotate');
+tc.addEventListener('objectChange',()=>{const o=tc.object;body.updateMatrixWorld(true);if(o===body){body.position.y=0;body.rotation.x=body.rotation.z=0}else if(o===srcM)o.position.y=Math.max(.02,o.position.y);else{const a=w2a(o.position,1),mi=mM.indexOf(o);if(o===mS){mA=a;ptPole.A=null}else if(o===mE){mB=a;ptPole.B=null}else if(mi>=0){mids[mi]=a;ptPole.M[mi]=null}$('preset').value='custom'}});
+let dn=null;rd.domElement.addEventListener('pointerdown',e=>dn=[e.clientX,e.clientY]);
+rd.domElement.addEventListener('pointerup',e=>{if(!dn||tc.dragging||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>4)return;const r=rd.domElement.getBoundingClientRect(),rc=new THREE.Raycaster();
+rc.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),cam);const h=rc.intersectObjects([srcM,body,mS,mE,...mM],true)[0];
+if(h){let o=h.object;while(o&&!o.userData.sel)o=o.parent;if(o)pick(o)}});
+function sync(){S.src=$('src').value;S.kg=+$('kg').value;S.mirror=$('mir').checked;S.bench=$('bench').value;S.inc=+$('inc').value;S.elbow=$('elbow').value;
+$('kgv').textContent=S.kg;$('incv').textContent=S.inc;$('incw').style.display=S.bench=='incline'?'block':'none'}
+['src','kg','mir','elbow'].forEach(id=>$(id).oninput=sync);
+['bench','inc'].forEach(id=>$(id).oninput=()=>{sync();rebuild();const p=PR[$('preset').value];if(p)applyMove(p)});
+$('preset').onchange=()=>{const p=PR[$('preset').value];if(!p)return;lastP=$('preset').value;applyMove(p);$('elbow').value=p.el;sync();placeSrc(p.src,p.w)};
+// presets flagged w are defined against gravity (arms hang straight down), so they adapt to the bench angle
+function toArm(v,w){if(!w)return v.slice();const q=V(0,v[1],v[2]);return[v[0],q.dot(uV()),q.dot(nV())]}
+function applyMove(p){mA=toArm(p.s,p.w);mB=toArm(p.e,p.w);mids=(p.m||[]).map(v=>toArm(v,p.w));ptPole.A=ptPole.B=null;ptPole.M=mids.map(()=>null);buildPoi()}
+$('play').onclick=()=>{S.play=!S.play;$('play').textContent=S.play?'Pause':'Play';$('play').classList.toggle('on',S.play)};
+$('scrub').oninput=e=>{S.play=false;$('play').textContent='Play';$('play').classList.remove('on');S.t=e.target.value/100};
+let pw=0,ph=0;function rs(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h||(w==pw&&h==ph))return;pw=w;ph=h;rd.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();dirty=true}new ResizeObserver(rs).observe(view);
+function fillFields(){fillJoints();fillPoi();[['ptA',mA],['ptB',mB]].forEach(([id,a])=>document.querySelectorAll('#'+id+' input').forEach((el,i)=>{if(document.activeElement!==el)el.value=Math.round(a[i]*100)}))}
+['ptA','ptB'].forEach(id=>document.querySelectorAll('#'+id+' input').forEach((el,i)=>el.oninput=()=>{const a=id=='ptA'?mA:mB,v=parseFloat(el.value);if(!isNaN(v)){a[i]=v/100;ptPole.A=ptPole.B=null;$('preset').value='custom'}}));
+$('swap').onclick=()=>{[mA,mB]=[mB,mA];[ptPole.A,ptPole.B]=[ptPole.B,ptPole.A];mids.reverse();ptPole.M.reverse();buildPoi();$('preset').value='custom';fillFields()};
+$('capA').onclick=()=>{mA=w2a(armAt(1,S.t).H,1);ptPole.A=null;$('preset').value='custom';fillFields()};
+$('capB').onclick=()=>{mB=w2a(armAt(1,S.t).H,1);ptPole.B=null;$('preset').value='custom';fillFields()};
+$('rst').onclick=()=>{$('preset').value=lastP;$('preset').onchange();fillFields()};
+const JD={se:['Shoulder elevation (0 down, 90 level)',0,180],sp:['Shoulder plane (0 side, 90 front)',-20,180],sr:['Shoulder rotation',-120,120],el:['Elbow flexion',0,150]};let advPt=0;const jsEl={};
+function solve(T,pole){const t=V(...T),D=Math.min(Math.max(t.length(),.08),L1+L2-.002),dir=t.clone().normalize(),aa=(L1*L1-L2*L2+D*D)/(2*D),h=Math.sqrt(Math.max(0,L1*L1-aa*aa));let pv=V(...pole);pv.sub(dir.clone().multiplyScalar(pv.dot(dir)));if(pv.lengthSq()<1e-6)pv=V(0,-1,0).addScaledVector(dir,dir.y);pv.normalize();
+const El=dir.clone().multiplyScalar(aa).addScaledVector(pv,h),d1=El.clone().normalize(),d2=dir.clone().multiplyScalar(D).sub(El).normalize(),cl=x=>Math.min(1,Math.max(-1,x)),e=Math.acos(cl(-d1.y)),pl=Math.atan2(d1.z,d1.x),f=Math.acos(cl(d1.dot(d2))),p0=V(Math.cos(e)*Math.cos(pl),Math.sin(e),Math.cos(e)*Math.sin(pl));let r=0;
+if(Math.sin(f)>.02){const p=d2.clone().sub(d1.clone().multiplyScalar(Math.cos(f))).divideScalar(Math.sin(f));r=Math.atan2(p.dot(d1.clone().cross(p0)),p.dot(p0))}
+const dg=x=>Math.round(x*180/Math.PI);return{se:dg(e),sp:dg(pl),sr:dg(r),el:dg(f)}}
+function fromAngles(a){const e=a.se*Math.PI/180,pl=a.sp*Math.PI/180,r=a.sr*Math.PI/180,f=a.el*Math.PI/180,d1=V(Math.sin(e)*Math.cos(pl),-Math.cos(e),Math.sin(e)*Math.sin(pl)),p0=V(Math.cos(e)*Math.cos(pl),Math.sin(e),Math.cos(e)*Math.sin(pl)),
+p=p0.clone().multiplyScalar(Math.cos(r)).addScaledVector(d1.clone().cross(p0),Math.sin(r)),d2=d1.clone().multiplyScalar(Math.cos(f)).addScaledVector(p,Math.sin(f)),H=d1.clone().multiplyScalar(L1).addScaledVector(d2,L2);return{hand:[H.x,H.y,H.z],pole:[d1.x,d1.y,d1.z]}}
+Object.entries(JD).forEach(([k,[l,a,b]])=>{const lb=document.createElement('label');lb.innerHTML=l+': <b></b>\u00b0';const r=document.createElement('input');r.type='range';r.min=a;r.max=b;r.step=1;$('jts').append(lb,r);jsEl[k]=[lb.querySelector('b'),r];
+r.oninput=()=>{showPt();const an={};Object.keys(JD).forEach(q=>an[q]=+jsEl[q][1].value);jsEl[k][0].textContent=r.value;const h=fromAngles(an);setPt(advPt,h.hand,h.pole);$('preset').value='custom'}});
+const JI={se:['Shoulder elevation','raises or lowers the whole arm'],sp:['Shoulder plane','swings the arm between out to the side and in front'],sr:['Shoulder rotation','twists the upper arm along its length'],el:['Elbow flexion','bends the elbow']};
+let jAct=null;const ring=new THREE.Mesh(new THREE.TorusGeometry(.11,.007,8,48),new THREE.MeshBasicMaterial({color:0xffb000,depthTest:false})),axisL=mkLine(0xffb000),jDot=new THREE.Mesh(new THREE.SphereGeometry(.05,14,10),new THREE.MeshBasicMaterial({color:0xffb000,transparent:true,opacity:.55,depthTest:false})),hseg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.05,1,14),new THREE.MeshBasicMaterial({color:0xffb000,transparent:true,opacity:.35,depthTest:false}));
+axisL.material.depthTest=false;[ring,axisL,jDot,hseg].forEach(o=>{o.visible=false;o.renderOrder=7;sc.add(o)});
+function setAct(k){jAct=k;dirty=true;const l=$('jlabel');l.style.display=k?'block':'none';if(k)l.innerHTML='<b>'+JI[k][0]+'</b>: '+JI[k][1]+'. The yellow ring and axis show what turns; the highlighted bone moves.'}
+function showPt(){S.play=false;$('play').textContent='Play';$('play').classList.remove('on');S.t=allPts().length>1?advPt/(allPts().length-1):0;$('scrub').value=S.t*100}
+Object.keys(JD).forEach(k=>{const r=jsEl[k][1];let dn=false;r.addEventListener('pointerenter',()=>setAct(k));r.addEventListener('pointerleave',()=>{if(!dn&&document.activeElement!==r)setAct(null)});r.addEventListener('pointerdown',()=>{dn=true;setAct(k);showPt()});
+addEventListener('pointerup',()=>{if(dn){dn=false;if(!r.matches(':hover'))setAct(null)}});r.addEventListener('focus',()=>{setAct(k);showPt()});r.addEventListener('blur',()=>setAct(null))});
+function fillJoints(){if(!$('adv').open)return;const sol=solve(allPts()[advPt]||mA,allPoles()[advPt]||toArm(PEL[S.elbow],1));Object.keys(JD).forEach(k=>{if(document.activeElement!==jsEl[k][1]){jsEl[k][1].value=sol[k];jsEl[k][0].textContent=sol[k]}})}
+$('adv').ontoggle=fillJoints;
+const KEY='movementlab:v1',msg=t=>$('iomsg').textContent=t,ok3=a=>Array.isArray(a)&&a.length==3&&a.every(Number.isFinite);let saveT=0;
+function snap(){return{v:1,name:$('mname').value,src:S.src,kg:S.kg,mirror:S.mirror,bench:S.bench,inc:S.inc,preset:$('preset').value,elbow:S.elbow,mA,mB,mids,pole:ptPole,source:srcM.position.toArray().map(n=>+n.toFixed(3)),body:{x:+body.position.x.toFixed(3),z:+body.position.z.toFixed(3),ry:+body.rotation.y.toFixed(3)}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(snap()))}catch(e){}}
+function saveSoon(){clearTimeout(saveT);saveT=setTimeout(save,400)}
+function load(d){if(!d||d.v!==1||!ok3(d.mA)||!ok3(d.mB))throw 0;
+$('src').value=['cable','gravity','band'].includes(d.src)?d.src:'cable';$('kg').value=Math.min(80,Math.max(1,+d.kg||10));$('mir').checked=!!d.mirror;$('bench').value=['none','seat','flat','incline'].includes(d.bench)?d.bench:'none';$('inc').value=Math.min(80,Math.max(15,+d.inc||45));$('elbow').value=['down','out','back'].includes(d.elbow)?d.elbow:'down';$('mname').value=String(d.name||'').slice(0,60);
+sync();rebuild();$('preset').value=PR[d.preset]?d.preset:'custom';lastP=$('preset').value;mA=d.mA.slice();mB=d.mB.slice();const pl=d.pole||{};ptPole.A=ok3(pl.A)?pl.A.slice():null;ptPole.B=ok3(pl.B)?pl.B.slice():null;mids=(Array.isArray(d.mids)?d.mids.filter(ok3):[]).map(a=>a.slice());ptPole.M=mids.map((_,i)=>pl.M&&ok3(pl.M[i])?pl.M[i].slice():null);
+if(ok3(d.source))srcM.position.fromArray(d.source);if(d.body){body.position.set(+d.body.x||0,0,+d.body.z||0);body.rotation.set(0,+d.body.ry||0,0)}buildPoi();dirty=true;fillFields();save()}
+function tryLoad(){try{const t=localStorage.getItem(KEY);if(t)load(JSON.parse(t))}catch(e){}}
+$('mname').oninput=saveSoon;
+$('exp').onclick=()=>{const t=JSON.stringify(snap());$('io').value=t;$('io').select();const done=()=>msg('Exported and copied to the clipboard.'),fail=()=>{let c=false;try{c=document.execCommand('copy')}catch(e){}msg(c?'Exported and copied to the clipboard.':'Exported. Press Ctrl/Cmd+C to copy the selected text.')};try{navigator.clipboard.writeText(t).then(done,fail)}catch(e){fail()}};
+$('imp').onclick=()=>{try{load(JSON.parse($('io').value));msg('Imported.')}catch(e){msg('That text is not a valid movement.')}};
+$('iof').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('io').value=r.result;$('imp').click()};r.readAsText(f)};
+$('rstAll').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}$('mname').value='';$('src').value='gravity';$('kg').value=10;$('mir').checked=true;$('bench').value='none';$('inc').value=45;sync();rebuild();body.position.set(0,0,0);body.rotation.set(0,0,0);$('preset').value='curl';$('preset').onchange();msg('Reset to the default curl.')};
+$('advSel').onchange=()=>{advPt=+$('advSel').value;fillJoints()};
+// help text: a short always-visible hint plus an (i) button for the longer explanation
+function info(a,short,long){const hint=document.createElement('div');hint.className='hint';hint.textContent=short;const tip=document.createElement('div');tip.className='tip';tip.textContent=long;
+const i=document.createElement('span');i.className='i';i.textContent='i';i.tabIndex=0;i.setAttribute('role','button');i.title='More detail';const tg=e=>{e.preventDefault();e.stopPropagation();tip.classList.toggle('show');i.classList.toggle('on')};
+i.onclick=tg;i.onkeydown=e=>{if(e.key=='Enter'||e.key==' ')tg(e)};a.appendChild(i);a.after(hint);hint.after(tip)}
+const h2f=t=>[...document.querySelectorAll('#side h2')].find(h=>h.textContent.startsWith(t)),mkl=(t,b)=>{const d=document.createElement('div');d.className='hl';d.textContent=t;b.before(d);return d};
+info(h2f('Force source'),'Where the resistance comes from.','Cable / rope: a pulley point that pulls your hand toward it. Drag the orange ball to place it anywhere. Free weight: gravity pulls straight down, like a dumbbell or barbell. Band: works like a cable, but the pull gets stronger the further it stretches. The source decides which direction the weight fights your hand, which is what decides which muscles work.');
+info($('kg').previousElementSibling,'How heavy the weight is.','The muscle bars are relative (the hardest muscle is always 100), so weight mostly changes the resistance curve and how strong a band feels. It does not reshuffle which muscle is the main one.');
+info($('mir').parentElement,'Both arms do the same movement.','When on, the second arm mirrors the first and the source is mirrored to the other side (the faint orange dot). The muscle analysis always describes one arm, which is the same for both.');
+info(h2f('Equipment'),'What you stand or lie on.','Standing, upright seat, flat bench or incline bench. The body changes posture to match. This matters because gravity always pulls straight down, so the same arm movement loads different muscles when your torso is upright or leaning back.');
+info($('incw').querySelector('label'),'Backrest angle: low is nearly flat, high is nearly upright.','Only used with the incline bench.');
+info(h2f('Movement'),'Pick a ready-made exercise to start from.','A preset sets the hand start and end points, the elbow direction and a sensible source position. Change anything afterwards, such as dragging a handle or typing new numbers, and it becomes a custom movement. Curls, raises and pushdowns hang the arms straight down so they adapt to the bench angle.');
+info($('elbow').previousElementSibling,'Which way the elbow points while the hand moves.','Your hand can reach the same spot with the elbow in several places, like holding your hand still while swinging the elbow in a circle. This setting picks where the elbow goes. Down, by your side: curls, raises and pushdowns. Out, flared wide: presses and flys. Back, behind you: rows. Presets choose this for you, so you only need it for custom movements.');
+info(h2f('Start point'),'Where the hand begins, measured from the shoulder.','Three numbers in centimetres. Out: sideways, away from the shoulder. Up: along the torso toward the head (negative means toward the hips). Fwd: out of the chest. The arm reaches about 57 cm, so points further than that are clamped. You can also drag the green handle in 3D.');
+info(h2f('End point'),'Where the hand finishes. The hand goes start to end and back.','Same three numbers as the start point. The red handle in 3D is this point. The hand follows a natural arc between the two points, with the elbow and shoulder turning, not a straight line.');
+info(mkl('Path shortcuts',$('swap').parentElement),'Quick ways to edit the path.','Swap: exchange the start and end points. Reset: go back to the selected preset. Hand to start / Hand to end: scrub the timeline to a pose you like, then press one to save the current hand position as that point.');
+info(mkl('Playback',$('play').parentElement),'Preview the movement.','Pause or play the animation. Drag the slider to scrub through the movement: far left is the start point, far right is the end point.');
+info(h2f('Save and share'),'Export, import or reset your movement.','Export turns the movement into text that you can copy and send to someone. Import loads that text back in (or a saved .json file). Your work also saves automatically in this browser, so it is still here when you come back. Reset returns to the default curl.');
+info(document.querySelector('#adv summary'),'Exact joint angles, guessed automatically.','Every hand position needs particular shoulder and elbow angles. This panel shows the angles the app worked out for the start or end point. Move a slider to set an angle yourself. Hover over a slider to see in 3D which joint it turns.');
+info(h2f('Move things in 3D'),'Pick something, then drag its arrows in the scene.','Source: the cable pulley. Bench / body: the person and equipment together. Path start / end: the green and red hand handles. Move drags along the arrows. Rotate (body) spins the person around. You can also click an object in the scene to select it.');
+info(mkl('Muscle effort',$('bars')),'Share of the work each muscle does, relative to the hardest one (100).','The estimate adds up the torque each joint must resist over the whole movement and splits it across the muscles that produce that motion. The top muscle is the primary target. Bars above about 45 count as also working.');
+info(mkl('Resistance curve',$('cv')),'How hard the joints work from start to end.','Blue is the shoulder and orange is the elbow. A peak means that part of the movement is the hardest, for example a curl is hardest when the forearm is level.');
+const hb=document.createElement('button');hb.textContent='Show all help';hb.style.margin='6px 0 4px';hb.onclick=()=>{const on=document.body.classList.toggle('help');hb.textContent=on?'Hide extra help':'Show all help'};document.querySelector('#side h1').after(hb);
+$('elbow').addEventListener('change',()=>{ptPole.A=ptPole.B=null;ptPole.M=ptPole.M.map(()=>null)});
+const custom=()=>{$('preset').value='custom'};
+function setPt(i,a,pole){const n=allPts().length;if(i==0){mA=a;ptPole.A=pole}else if(i==n-1){mB=a;ptPole.B=pole}else{mids[i-1]=a;ptPole.M[i-1]=pole}}
+function fillPoi(){document.querySelectorAll('.poi').forEach((row,i)=>row.querySelectorAll('input').forEach((el,j)=>{if(mids[i]&&document.activeElement!==el)el.value=Math.round(mids[i][j]*100)}))}
+function buildPoi(){while(mM.length<mids.length)mM.push(mkr(0x4c8dff));while(mM.length>mids.length)sc.remove(mM.pop());
+mM.forEach((m,i)=>{[...m.children].forEach(c=>{c.material.map.dispose();m.remove(c)});m.add(numSprite(i+1))});
+const L=$('poiList');L.innerHTML='';mids.forEach((a,i)=>{const d=document.createElement('div');d.className='poi';const nm=document.createElement('button');nm.textContent='POI '+(i+1);nm.title='Select this handle in 3D';nm.onclick=()=>pick(mM[i]);d.appendChild(nm);
+[0,1,2].forEach(j=>{const e=document.createElement('input');e.type='number';e.title=['Out','Up','Fwd'][j]+' (cm)';e.oninput=()=>{const v=parseFloat(e.value);if(!isNaN(v)){mids[i][j]=v/100;ptPole.M[i]=null;custom()}};d.appendChild(e)});
+[['\u2191',-1],['\u2193',1],['\u2715',0]].forEach(([t,dir])=>{const b=document.createElement('button');b.textContent=t;b.title=dir?(dir<0?'Visit earlier':'Visit later'):'Delete this POI';b.onclick=()=>{if(!dir){mids.splice(i,1);ptPole.M.splice(i,1)}else{const k=i+dir;if(k<0||k>=mids.length)return;[mids[i],mids[k]]=[mids[k],mids[i]];[ptPole.M[i],ptPole.M[k]]=[ptPole.M[k],ptPole.M[i]]}custom();buildPoi()};d.appendChild(b)});L.appendChild(d)});
+const sl=$('advSel');sl.innerHTML='';[['Start',0],...mids.map((_,i)=>['POI '+(i+1),i+1]),['End',mids.length+1]].forEach(([l,v])=>sl.add(new Option(l,v)));advPt=Math.min(advPt,mids.length+1);sl.value=advPt;fillPoi();dirty=true}
+$('poiAdd').onclick=()=>{const n=allPts().length,i=Math.min(n-2,Math.floor(S.t*(n-1))),h=w2a(armAt(1,S.t).H,1);h[1]+=.05;mids.splice(i,0,h);ptPole.M.splice(i,0,null);custom();buildPoi();S.play=false;$('play').textContent='Play';$('play').classList.remove('on');S.t=(i+1)/n;$('scrub').value=S.t*100};
+info(h2f('Points of interest'),'Extra stops the hand must visit between the start and the end.','Add as many as you like. The hand goes start, then POI 1, POI 2 and so on, then the end, and back again. Use them to shape the path, for example to keep the elbows tucked on an incline curl or to make the hand loop around an obstacle. Scrub the timeline to where you want the stop, press Add POI, then drag its blue handle or type its numbers. The arrows change the visiting order and the cross deletes it.');
+// loop
+let tm=0,last=performance.now(),lastSig='',lastAn=0,lastT=-1,dirty=true;orbit.addEventListener('change',()=>dirty=true);tc.addEventListener('change',()=>dirty=true);
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
+if(S.play){tm+=dt;S.t=.5-.5*Math.cos(tm*1.8);$('scrub').value=S.t*100}
+body.updateMatrixWorld(true);
+const sig=[S.src,S.kg,S.bench,S.inc,S.elbow,S.mirror,mA,mB,JSON.stringify(mids),JSON.stringify(ptPole),body.matrix.elements.join(),srcM.position.toArray().join()].join('|'),chg=sig!==lastSig;
+if(!S.play&&!dirty&&!chg&&S.t===lastT)return;dirty=false;lastT=S.t;
+if(!(tc.dragging&&tc.object===mS))mS.position.copy(a2w(mA,1));if(!(tc.dragging&&tc.object===mE))mE.position.copy(a2w(mB,1));
+mM.forEach((m,i)=>{if(!(tc.dragging&&tc.object===m))m.position.copy(a2w(mids[i],1))});
+const W=S.kg*9.81,a=lerpA(S.t),gv=S.src=='gravity';
+[1,-1].forEach((s,i)=>{const g=arms[i],show=s>0||S.mirror;[g.ua,g.fa,g.h,g.ar].forEach(o=>o.visible=show);g.ln.visible=show&&!gv;
+const r=armAt(s,S.t),src=srcFor(s),F=force(r.H,src,W);bone(g.ua,r.S,r.E);bone(g.fa,r.E,r.H);g.h.position.copy(r.H);g.db.visible=show;g.dc.forEach(d=>d.visible=S.src=='gravity');g.db.position.copy(r.H);g.db.quaternion.setFromUnitVectors(V(0,1,0),V(1,0,0).applyQuaternion(body.quaternion));
+setLine(g.ln,r.H,src);g.ar.position.copy(r.H);g.ar.setDirection(F.clone().normalize());g.ar.setLength(.15+.35*Math.min(1,F.length()/400),.06,.04)});
+srcM.visible=!gv;ghost.visible=S.mirror&&!gv;ghost.position.copy(srcFor(-1));
+if(jAct){const R=armAt(1,S.t),d1=R.E.clone().sub(R.S).normalize(),d2=R.H.clone().sub(R.E).normalize(),u=a2w([0,1,0],1).sub(a2w([0,0,0],1)).normalize();let k,c=R.S;
+if(jAct=='sp')k=u;else if(jAct=='sr')k=d1;else if(jAct=='se'){k=u.clone().cross(d1);if(k.lengthSq()<1e-4)k=V(1,0,0).applyQuaternion(body.quaternion);k.normalize()}
+else{c=R.E;k=d1.clone().cross(d2);if(k.lengthSq()<1e-4)k=u.clone().cross(d1);if(k.lengthSq()<1e-4)k=V(1,0,0);k.normalize()}
+ring.position.copy(c);ring.quaternion.setFromUnitVectors(V(0,0,1),k);setLine(axisL,c.clone().addScaledVector(k,-.18),c.clone().addScaledVector(k,.18));jDot.position.copy(c);
+const sg=jAct=='el'?[R.E,R.H]:[R.S,R.E];bone(hseg,sg[0],sg[1]);[ring,axisL,jDot,hseg].forEach(o=>o.visible=true)}else[ring,axisL,jDot,hseg].forEach(o=>o.visible=false);
+if(chg&&now-lastAn>80){lastSig=sig;lastAn=now;analyze();fillFields();saveSoon()}rd.render(sc,cam)}
+$('src').value='gravity';sync();rebuild();$('preset').value='curl';$('preset').onchange();tryLoad();rs();pick(srcM);requestAnimationFrame(loop);
+</script></body></html>
